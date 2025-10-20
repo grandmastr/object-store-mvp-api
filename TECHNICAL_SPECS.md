@@ -41,7 +41,7 @@ Request body:
 
 Response:
 
-200 OK – returns { "token": "<jwt>", "expiresIn": 3600 } if the credentials match.
+200 OK – returns { "token": "<jwt>", "expiresIn": 86400 } if the credentials match.
 401 Unauthorized – if the credentials are incorrect.
 The JWT is used only for demonstration; it is not persisted server‑side. In production you would validate tokens with a secret or a public key.
 
@@ -167,7 +167,7 @@ app.post('/login', async (req, reply) => {
 const { username, password } = req.body;
 if (username === DEMO_USERNAME && password === DEMO_PASSWORD) {
 const token = jwt.sign({ user: username }, JWT_SECRET, { expiresIn: '1h' });
-return { token, expiresIn: 3600 };
+return { token, expiresIn: 86400 };
 }
 reply.code(401).send({ error: 'Invalid credentials' });
 });

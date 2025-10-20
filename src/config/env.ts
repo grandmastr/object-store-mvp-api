@@ -79,10 +79,10 @@ export const loadConfig = (): AppConfig => {
       logLevel: LOG_LEVEL ?? 'info',
     },
     auth: {
-      username: readRequired('DEMO_USERNAME', DEMO_USERNAME ?? 'demo'),
-      password: readRequired('DEMO_PASSWORD', DEMO_PASSWORD ?? 'passw0rd'),
-      jwtSecret: readRequired('JWT_SECRET', JWT_SECRET ?? 'change-me'),
-      tokenExpirySeconds: parseNumber(JWT_EXPIRES_IN_SECONDS, 3600),
+      username: readRequired('DEMO_USERNAME', DEMO_USERNAME),
+      password: readRequired('DEMO_PASSWORD', DEMO_PASSWORD),
+      jwtSecret: readRequired('JWT_SECRET', JWT_SECRET),
+      tokenExpirySeconds: parseNumber(JWT_EXPIRES_IN_SECONDS, 86400),
     },
     minio: {
       endpoint: readRequired('MINIO_ENDPOINT', MINIO_ENDPOINT),

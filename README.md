@@ -30,7 +30,7 @@ npm start        # run the compiled server (after build)
 | `DEMO_USERNAME` | Demo user name | `demo` |
 | `DEMO_PASSWORD` | Demo user password | `passw0rd` |
 | `JWT_SECRET` | Secret for signing demo tokens | `change-me` |
-| `JWT_EXPIRES_IN_SECONDS` | Token lifetime | `3600` |
+| `JWT_EXPIRES_IN_SECONDS` | Token lifetime | `86400` |
 
 Create a `.env` (or export variables) before starting the server. Example:
 
