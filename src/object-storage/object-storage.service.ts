@@ -232,4 +232,10 @@ export class ObjectStorageService {
     if (!keys.length) return;
     await this.client.removeObjects(this.bucket, keys);
   }
+
+  buildObjectUrl(key: string): string {
+    const endpoint = this.config.objectStorage.endpoint;
+    const url = new URL(endpoint);
+    return `${url.protocol}//${url.host}/${this.bucket}/${key}`;
+  }
 }

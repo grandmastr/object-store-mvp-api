@@ -16,7 +16,7 @@
 - **Drive**
   - List (cursor + Redis cache), create folder, upload session (presigned PUT), finalize (headObject, quota check, Redis lock), download/metadata with owner/admin/share access, rename/move with conflict checks, soft delete, trash list/restore/purge; EDIT-share allows mutations.
 - **Sharing**
-  - Create/update/revoke/delete/list shares with VIEW/VIEW_NO_DOWNLOAD/EDIT; public resolve returns presigned GET honoring permissions/expiry.
+  - Create/update/revoke/delete/list shares with VIEW/VIEW_NO_DOWNLOAD/EDIT; target link (public), specific users (by email), or groups; public resolve returns presigned GET honoring permissions/expiry for link shares.
   - Rate limits on share create/public resolve; expired-share cleanup endpoint + scheduled job; audits for create/update/revoke/resolve.
 - **Storage/Quotas**
   - Quota pre-check on upload session (declared size) and enforce actual size on finalize; usedBytes updates + StorageEvents.

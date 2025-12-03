@@ -15,6 +15,8 @@ import { MetricsModule } from './observability/metrics.module';
 import { MetricsController } from './observability/metrics.controller';
 import { JobsModule } from './jobs/jobs.module';
 import { ScheduleModule } from '@nestjs/schedule';
+import { GroupsModule } from './groups/groups.module';
+import { UsersModule } from './users/users.module';
 
 @Module({
   imports: [
@@ -33,6 +35,8 @@ import { ScheduleModule } from '@nestjs/schedule';
     AuditModule,
     MetricsModule,
     JobsModule,
+    GroupsModule,
+    UsersModule,
   ],
   controllers: [MetricsController],
 })

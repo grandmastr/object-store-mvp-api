@@ -64,6 +64,10 @@ const configuration = (): AppConfig => {
     JWT_EXPIRES_IN_SECONDS,
     MFA_TEST_CODE,
     PUBLIC_BASE_URL,
+    WEBAUTHN_RP_ID,
+    WEBAUTHN_RP_NAME,
+    WEBAUTHN_ORIGINS,
+    WEBAUTHN_TIMEOUT_MS,
   } = process.env;
 
   const useSSL = parseBoolean(
@@ -117,6 +121,12 @@ const configuration = (): AppConfig => {
       mfaTestCode: MFA_TEST_CODE ?? '000000',
     },
     publicBaseUrl: PUBLIC_BASE_URL,
+    webauthn: {
+      rpId: WEBAUTHN_RP_ID,
+      rpName: WEBAUTHN_RP_NAME ?? 'MTN Drive',
+      origins: WEBAUTHN_ORIGINS ? WEBAUTHN_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean) : [],
+      timeoutMs: parseNumber(WEBAUTHN_TIMEOUT_MS, 60000),
+    },
   };
 };
 

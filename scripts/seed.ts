@@ -51,13 +51,40 @@ async function main() {
     },
   });
 
+  const samEmail = 'samuel@pipeops.io';
+  const samPassword = 'samuel';
+  const samPasswordHash = await bcrypt.hash(samPassword, 10);
+
+  const samuel = await prisma.user.upsert({
+    where: { orgId_email: { orgId: org.id, email: samEmail } },
+    update: {
+      name: 'samuel',
+      passwordHash: samPasswordHash,
+      role: UserRole.USER,
+    },
+    create: {
+      orgId: org.id,
+      email: samEmail,
+      name: 'samuel',
+      passwordHash: samPasswordHash,
+      role: UserRole.USER,
+    },
+  });
+
   // eslint-disable-next-line no-console
   console.log('Seed completed');
   // eslint-disable-next-line no-console
   console.log({
     org: { id: org.id, name: org.name, slug: org.slug },
     user: { id: user.id, email: user.email, name: user.name, role: user.role },
-    credentials: { email, password },
+    credentials: [
+      { email, password },
+      { email: samEmail, password: samPassword },
+    ],
+    users: [
+      { id: user.id, email: user.email, name: user.name, role: user.role },
+      { id: samuel.id, email: samuel.email, name: samuel.name, role: samuel.role },
+    ],
   });
 }
 

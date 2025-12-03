@@ -24,6 +24,7 @@ import { DriveService } from './drive.service';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { AuthUser } from '../common/types/user-context';
+import { ListSharedQueryDto } from './dto/shared.dto';
 
 @ApiTags('Drive')
 @ApiBearerAuth()
@@ -51,6 +52,20 @@ export class DriveController {
   })
   async listItems(@Query() query: ListItemsQueryDto, @CurrentUser() user: AuthUser) {
     return this.driveService.listItems(query, user);
+  }
+
+  @Get('shared')
+  @ApiOperation({ summary: 'List items shared with current user' })
+  @ApiQuery({ name: 'cursor', required: false })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  async listShared(@Query() query: ListSharedQueryDto, @CurrentUser() user: AuthUser) {
+    return this.driveService.listSharedWithMe(query, user);
+  }
+
+  @Get('stats')
+  @ApiOperation({ summary: 'Stats counts for files/folders/shared' })
+  async getStats(@CurrentUser() user: AuthUser) {
+    return this.driveService.getStats(user);
   }
 
   @Post('folders')

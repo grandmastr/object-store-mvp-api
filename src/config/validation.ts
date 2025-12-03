@@ -30,4 +30,9 @@ export const validationSchema = Joi.object({
   MFA_TEST_CODE: Joi.string().optional(),
 
   PUBLIC_BASE_URL: Joi.string().optional(),
+
+  WEBAUTHN_RP_ID: Joi.string().optional(),
+  WEBAUTHN_RP_NAME: Joi.string().optional(),
+  WEBAUTHN_ORIGINS: Joi.string().optional(), // comma separated
+  WEBAUTHN_TIMEOUT_MS: Joi.number().optional(),
 });

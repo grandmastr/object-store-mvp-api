@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { ItemType, SharePermission, StorageEventType } from '@prisma/client';
 import { AuthUser } from '../common/types/user-context';
 import { ObjectStorageService } from '../object-storage/object-storage.service';
@@ -18,6 +18,7 @@ import { AuditService } from '../audit/audit.service';
 import { StorageService } from '../storage/storage.service';
 import { SharingService } from '../sharing/sharing.service';
 import { RedisService } from '../redis/redis.service';
+import { ListSharedQueryDto } from './dto/shared.dto';
 
 const DEFAULT_PAGE_SIZE = 50;
 const TRASH_RETENTION_DAYS = 30;
@@ -109,6 +110,36 @@ export class DriveService {
     return response;
   }
 
+  async listSharedWithMe(query: ListSharedQueryDto, user: AuthUser) {
+    const limit = Math.min(query.limit ?? DEFAULT_PAGE_SIZE, 1000);
+    return this.sharingService.listSharedWithUser(user, limit, query.cursor);
+  }
+
+  async getStats(user: AuthUser) {
+    const baseWhere: any = {
+      orgId: user.orgId,
+      isDeleted: false,
+    };
+    if (user.role !== 'ADMIN') {
+      baseWhere.ownerUserId = user.userId;
+    }
+
+    const [files, folders, shared] = await Promise.all([
+      this.prisma.item.count({ where: { ...baseWhere, type: ItemType.FILE } }),
+      this.prisma.item.count({ where: { ...baseWhere, type: ItemType.FOLDER } }),
+      this.prisma.shareLink.count({
+        where: {
+          orgId: user.orgId,
+          createdByUserId: user.userId,
+          isRevoked: false,
+          OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+        },
+      }),
+    ]);
+
+    return { files, folders, shared };
+  }
+
   async createFolder(body: CreateFolderDto, user: AuthUser) {
     if (body.parentId) {
       await this.ensureItemWritable(body.parentId, user);
@@ -151,6 +182,22 @@ export class DriveService {
       await this.storageService.assertWithinQuota(user, body.sizeBytes);
     }
 
+    const contentHash = body.contentHash ? body.contentHash.toLowerCase() : null;
+    if (contentHash) {
+      const duplicate = await this.prisma.item.findFirst({
+        where: {
+          orgId: user.orgId,
+          parentId: body.parentId ?? null,
+          type: ItemType.FILE,
+          isDeleted: false,
+          contentHash,
+        },
+      });
+      if (duplicate) {
+        throw new ConflictException('A file with the same content already exists in this folder');
+      }
+    }
+
     const storageKey = this.objectStorage.buildObjectKey(user.orgId, user.userId);
     const item = await this.prisma.item.create({
       data: {
@@ -161,6 +208,7 @@ export class DriveService {
         name: body.fileName,
         mimeType: body.mimeType,
         storageKey,
+        contentHash: contentHash ?? undefined,
       },
     });
 
@@ -527,7 +575,7 @@ export class DriveService {
     if (!item || item.orgId !== user.orgId || item.isDeleted) return false;
     if (item.ownerUserId === user.userId || user.role === 'ADMIN') return true;
 
-    const sharePermission = await this.sharingService.getPermissionForUser(itemId, user.orgId);
+    const sharePermission = await this.sharingService.getPermissionForUser(itemId, user);
     return Boolean(sharePermission);
   }
 
@@ -537,7 +585,7 @@ export class DriveService {
   ): Promise<boolean> {
     if (user.role === 'ADMIN' || item.ownerUserId === user.userId) return true;
     if (!item.id || !item.orgId) return false;
-    const permission = await this.sharingService.getPermissionForUser(item.id, item.orgId);
+    const permission = await this.sharingService.getPermissionForUser(item.id, user);
     return permission === SharePermission.EDIT;
   }
 

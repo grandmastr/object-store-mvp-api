@@ -32,6 +32,13 @@ export interface AuthConfig {
   mfaTestCode: string;
 }
 
+export interface WebAuthnConfig {
+  rpId?: string;
+  rpName?: string;
+  origins: string[];
+  timeoutMs: number;
+}
+
 export interface AppConfig {
   server: ServerConfig;
   objectStorage: ObjectStorageConfig;
@@ -39,4 +46,5 @@ export interface AppConfig {
   redis: RedisConfig;
   auth: AuthConfig;
   publicBaseUrl?: string;
+  webauthn: WebAuthnConfig;
 }

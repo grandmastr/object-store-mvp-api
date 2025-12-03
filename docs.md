@@ -92,6 +92,27 @@ Controller: `src/orgs/orgs.controller.ts` (JWT + `ADMIN` role).
   - Body: any of `{ "name": "...", "password": "...", "role": "ADMIN" }`
   - Response: updated user `{ id, email, name, role, updatedAt }`.
 
+## Groups (admin)
+Controller: `src/groups/groups.controller.ts` (JWT + `ADMIN`).
+
+- `GET /groups`
+  - Response: `[{ "id": "group-id", "name": "Design", "members": [{ "id": "uid", "email": "user@example.com", "name": "User" }] }]`
+
+- `POST /groups`
+  - Body:
+    ```json
+    { "name": "Design", "memberEmails": ["user@example.com"] }
+    ```
+  - Response: created group with members.
+
+- `POST /groups/:id/members`
+  - Body: `{ "emails": ["user@example.com"] }`
+  - Response: updated group with members.
+
+- `DELETE /groups/:id/members`
+  - Body: `{ "emails": ["user@example.com"] }`
+  - Response: updated group with members.
+
 ## Drive (files/folders)
 Controller: `src/drive/drive.controller.ts` (JWT required). Non-admins are scoped to their own items; admins can see org-wide. Items are soft-deleted.
 
@@ -171,16 +192,29 @@ Controller: `src/sharing/sharing.controller.ts`.
 - `GET /shares` (JWT): list shares created by current user.
   - Response:
     ```json
-    [{ "id": "share-id", "itemId": "item-id", "permission": "VIEW", "expiresAt": null, "isRevoked": false, "url": "https://.../public/share/token" }]
+    [{ "id": "share-id", "itemId": "item-id", "permission": "VIEW", "expiresAt": null, "isRevoked": false, "targetType": "LINK|USER|GROUP", "targetEmail": "user@org.com", "targetGroupId": "group-id", "url": "https://.../public/share/token" }]
     ```
 
 - `POST /shares` (JWT)
   - Body:
     ```json
-    { "itemId": "item-id", "permission": "VIEW_NO_DOWNLOAD", "expiresAt": "2025-02-01T00:00:00.000Z" }
+    {
+      "itemId": "item-id",
+      "permission": "VIEW_NO_DOWNLOAD",
+      "expiresAt": "2025-02-01T00:00:00.000Z",
+      "targetType": "LINK|USER|GROUP",
+      "targetEmail": "user@org.com",
+      "targetGroupId": "group-id"
+    }
     ```
-  - Response: `{ "id": "share-id", "url": "https://.../public/share/token", "permission": "VIEW_NO_DOWNLOAD", "expiresAt": "..." }`
-  - Notes: rate-limited 30/min per user/org; only owner/admin can share; audit `share.create`.
+  - Response:
+    ```json
+    { "id": "share-id", "url": "https://.../public/share/token", "permission": "VIEW_NO_DOWNLOAD", "expiresAt": "...", "targetType": "LINK", "targetEmail": null, "targetGroupId": null }
+    ```
+  - Notes:
+    - `targetType` defaults to `LINK` (public token). For `USER`, provide `targetEmail` (must exist in org). For `GROUP`, provide `targetGroupId` (must exist in org).
+    - Only owner/admin can create shares. Rate-limited 30/min per user/org. Audited `share.create`.
+    - Authenticated access checks match the current user’s email or group membership for `USER`/`GROUP` shares; link shares are resolved via `GET /public/share/:token`.
 
 - `PATCH /shares/:id` (JWT)
   - Body: any of `{ "permission": "EDIT", "expiresAt": "2025-03-01T00:00:00.000Z" }` or `{ "revoke": true }`
@@ -194,7 +228,7 @@ Controller: `src/sharing/sharing.controller.ts`.
     ```json
     { "itemId": "item-id", "name": "report.pdf", "mimeType": "application/pdf", "sizeBytes": 12345, "permission": "VIEW", "expiresAt": null, "url": "https://minio/..." }
     ```
-  - Notes: rate-limited 120/min per token; rejects revoked/expired/missing items; disposition inline when permission is `VIEW_NO_DOWNLOAD` else attachment; audit `share.resolve` with anonymous user.
+  - Notes: only resolves `LINK` shares; rate-limited 120/min per token; rejects revoked/expired/missing items; disposition inline when permission is `VIEW_NO_DOWNLOAD` else attachment; audit `share.resolve` with anonymous user.
 
 - `PATCH /shares/cleanup/expired` (JWT `ADMIN`)
   - Response: `{ "revoked": <count> }`

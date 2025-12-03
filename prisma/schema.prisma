@@ -31,6 +31,12 @@ enum SharePermission {
   EDIT
 }
 
+enum ShareTargetType {
+  LINK
+  USER
+  GROUP
+}
+
 enum StorageEventType {
   FILE_CREATED
   FILE_DELETED
@@ -51,6 +57,8 @@ model Organization {
   shareLinks         ShareLink[]
   storageEvents      StorageEvent[]
   auditLogs          AuditLog[]
+  groups             Group[]
+  webauthnCredentials WebAuthnCredential[]
 }
 
 model User {
@@ -62,6 +70,7 @@ model User {
   role              UserRole @default(USER)
   mfaEnabled        Boolean  @default(false)
   biometricsEnabled Boolean  @default(false)
+  avatarUrl         String?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
@@ -71,6 +80,8 @@ model User {
   createdShareLinks ShareLink[] @relation("ShareCreator")
   storageEvents     StorageEvent[]
   auditLogs         AuditLog[]
+  groupMemberships  GroupMember[]
+  webauthnCredentials WebAuthnCredential[]
 
   @@unique([orgId, email])
 }
@@ -100,6 +111,7 @@ model Item {
   sizeBytes    BigInt   @default(0)
   mimeType     String?
   storageKey   String?
+  contentHash  String?
   isStarred    Boolean  @default(false)
   isDeleted    Boolean  @default(false)
   deletedAt    DateTime?
@@ -128,12 +140,18 @@ model ShareLink {
   expiresAt        DateTime?
   isRevoked        Boolean         @default(false)
   createdAt        DateTime        @default(now())
+  targetType       ShareTargetType @default(LINK)
+  targetEmail      String?
+  targetGroupId    String?
 
   org              Organization    @relation(fields: [orgId], references: [id])
   item             Item            @relation(fields: [itemId], references: [id])
   createdBy        User            @relation("ShareCreator", fields: [createdByUserId], references: [id])
+  targetGroup      Group?          @relation("ShareTargetGroup", fields: [targetGroupId], references: [id])
 
   @@index([orgId, itemId, isRevoked])
+  @@index([orgId, itemId, targetType, targetEmail])
+  @@index([orgId, itemId, targetType, targetGroupId])
 }
 
 model StorageEvent {
@@ -164,4 +182,48 @@ model AuditLog {
   targetItem   Item?        @relation("ItemAudit", fields: [targetItemId], references: [id])
 
   @@index([orgId, createdAt])
+}
+
+model Group {
+  id        String   @id @default(uuid())
+  orgId     String
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  org     Organization @relation(fields: [orgId], references: [id])
+  members GroupMember[]
+  shares  ShareLink[] @relation("ShareTargetGroup")
+
+  @@unique([orgId, name])
+}
+
+model GroupMember {
+  groupId   String
+  userId    String
+  createdAt DateTime @default(now())
+
+  group Group @relation(fields: [groupId], references: [id])
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@id([groupId, userId])
+  @@index([userId])
+}
+
+model WebAuthnCredential {
+  id           String   @id @default(uuid())
+  userId       String
+  orgId        String
+  credentialId String   @unique
+  publicKey    String
+  counter      BigInt   @default(0)
+  transports   String[]
+  createdAt    DateTime @default(now())
+  lastUsedAt   DateTime?
+
+  user User           @relation(fields: [userId], references: [id])
+  org  Organization   @relation(fields: [orgId], references: [id])
+
+  @@index([userId])
+  @@index([orgId])
 }
