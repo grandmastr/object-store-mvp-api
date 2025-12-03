@@ -44,7 +44,34 @@ export function buildServer() {
   server.register(authPlugin, { config: config.auth });
   server.register(minioPlugin, { config: config.minio });
 
-  server.get('/health', async () => ({ status: 'ok' }));
+  server.get('/health', async (request, reply) => {
+    const health: any = {
+      status: 'ok',
+      timestamp: new Date().toISOString(),
+      version: process.env.npm_package_version || '0.1.0'
+    };
+
+    try {
+      // Test MinIO connectivity by listing objects (minimal test)
+      await server.minioService.list('', 1);
+      health.minio = {
+        status: 'connected',
+        endpoint: server.config.minio.endpoint,
+        bucket: server.config.minio.bucket
+      };
+    } catch (error) {
+      health.status = 'degraded';
+      health.minio = {
+        status: 'error',
+        error: error instanceof Error ? error.message : 'Unknown error',
+        endpoint: server.config.minio.endpoint,
+        bucket: server.config.minio.bucket
+      };
+      reply.code(503);
+    }
+
+    return health;
+  });
 
   server.register(authRoutes);
   server.register(driveRoutes);

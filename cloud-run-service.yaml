@@ -1,0 +1,116 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: object-store-api
+  labels:
+    cloud.googleapis.com/location: us-central1
+  annotations:
+    run.googleapis.com/ingress: all
+    run.googleapis.com/ingress-status: all
+spec:
+  template:
+    metadata:
+      labels:
+        run.googleapis.com/startupProbeType: Default
+      annotations:
+        # Resource allocation
+        run.googleapis.com/memory: 512Mi
+        run.googleapis.com/cpu: "1"
+        # Scaling configuration
+        autoscaling.knative.dev/maxScale: "100"
+        autoscaling.knative.dev/minScale: "0"
+        # Request timeout
+        run.googleapis.com/timeout: 300s
+        # Concurrency
+        run.googleapis.com/execution-environment: gen2
+        run.googleapis.com/startup-cpu-boost: "true"
+    spec:
+      containerConcurrency: 80
+      timeoutSeconds: 300
+      serviceAccountName: object-store-api-sa
+      containers:
+      - name: object-store-api
+        image: gcr.io/PROJECT_ID/object-store-api:latest
+        ports:
+        - name: http1
+          containerPort: 8080
+        env:
+        - name: NODE_ENV
+          value: production
+        - name: PORT
+          value: "8080"
+        - name: HOST
+          value: "0.0.0.0"
+        - name: LOG_LEVEL
+          value: info
+        - name: CORS_ORIGINS
+          value: "*"
+        - name: MINIO_ENDPOINT
+          value: direct-astral.pipeops.app
+        - name: MINIO_PORT
+          value: "443"
+        - name: MINIO_USE_SSL
+          value: "true"
+        - name: MINIO_BUCKET
+          value: mtn-object-store
+        - name: MINIO_UPLOAD_EXPIRY_SECONDS
+          value: "900"
+        - name: MINIO_DOWNLOAD_EXPIRY_SECONDS
+          value: "900"
+        - name: MINIO_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: minio-access-key
+        - name: MINIO_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: minio-secret-key
+        - name: JWT_ACCESS_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: jwt-access-secret
+        - name: JWT_REFRESH_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: jwt-refresh-secret
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: database-url
+        resources:
+          limits:
+            cpu: 1000m
+            memory: 512Mi
+          requests:
+            cpu: 100m
+            memory: 256Mi
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          initialDelaySeconds: 30
+          timeoutSeconds: 5
+          periodSeconds: 30
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          initialDelaySeconds: 5
+          timeoutSeconds: 5
+          periodSeconds: 10
+        startupProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          initialDelaySeconds: 10
+          timeoutSeconds: 5
+          periodSeconds: 10
+          failureThreshold: 3
+  traffic:
+  - percent: 100
+    latestRevision: true

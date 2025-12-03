@@ -1,0 +1,15 @@
+# Ignore unnecessary files for Cloud Run deployment
+node_modules/
+.git/
+.idea/
+.vscode/
+*.md
+!package*.json
+!tsconfig.json
+!src/
+!Dockerfile
+.env
+divorce.txt
+dist/
+*.log
+.DS_Store

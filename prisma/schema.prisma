@@ -1,0 +1,167 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+  binaryTargets = ["native", "linux-arm64-openssl-3.0.x"]
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum DeviceType {
+  IOS
+  ANDROID
+  WEB
+  OTHER
+}
+
+enum ItemType {
+  FILE
+  FOLDER
+}
+
+enum SharePermission {
+  VIEW
+  VIEW_NO_DOWNLOAD
+  EDIT
+}
+
+enum StorageEventType {
+  FILE_CREATED
+  FILE_DELETED
+  FILE_RESIZED
+}
+
+model Organization {
+  id                 String   @id @default(uuid())
+  name               String
+  slug               String   @unique
+  storageLimitBytes  BigInt
+  usedBytes          BigInt   @default(0)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  users              User[]
+  items              Item[]
+  shareLinks         ShareLink[]
+  storageEvents      StorageEvent[]
+  auditLogs          AuditLog[]
+}
+
+model User {
+  id                String   @id @default(uuid())
+  orgId             String
+  email             String
+  passwordHash      String
+  name              String
+  role              UserRole @default(USER)
+  mfaEnabled        Boolean  @default(false)
+  biometricsEnabled Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  org               Organization @relation(fields: [orgId], references: [id])
+  sessions          Session[]
+  items             Item[]      @relation("ItemOwner")
+  createdShareLinks ShareLink[] @relation("ShareCreator")
+  storageEvents     StorageEvent[]
+  auditLogs         AuditLog[]
+
+  @@unique([orgId, email])
+}
+
+model Session {
+  id               String     @id @default(uuid())
+  userId           String
+  deviceName       String
+  deviceType       DeviceType
+  refreshTokenHash String
+  lastActiveAt     DateTime
+  createdAt        DateTime   @default(now())
+  expiresAt        DateTime
+
+  user             User       @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
+
+model Item {
+  id           String   @id @default(uuid())
+  orgId        String
+  ownerUserId  String
+  parentId     String?
+  type         ItemType
+  name         String
+  sizeBytes    BigInt   @default(0)
+  mimeType     String?
+  storageKey   String?
+  isStarred    Boolean  @default(false)
+  isDeleted    Boolean  @default(false)
+  deletedAt    DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  org          Organization @relation(fields: [orgId], references: [id])
+  owner        User         @relation("ItemOwner", fields: [ownerUserId], references: [id])
+  parent       Item?        @relation("ItemParent", fields: [parentId], references: [id])
+  children     Item[]       @relation("ItemParent")
+  shareLinks   ShareLink[]
+  storageEvents StorageEvent[]
+  auditLogs     AuditLog[]  @relation("ItemAudit")
+
+  @@index([orgId, parentId, isDeleted, name])
+  @@index([orgId, ownerUserId, isStarred, isDeleted])
+}
+
+model ShareLink {
+  id               String          @id @default(uuid())
+  orgId            String
+  itemId           String
+  createdByUserId  String
+  token            String          @unique
+  permission       SharePermission
+  expiresAt        DateTime?
+  isRevoked        Boolean         @default(false)
+  createdAt        DateTime        @default(now())
+
+  org              Organization    @relation(fields: [orgId], references: [id])
+  item             Item            @relation(fields: [itemId], references: [id])
+  createdBy        User            @relation("ShareCreator", fields: [createdByUserId], references: [id])
+
+  @@index([orgId, itemId, isRevoked])
+}
+
+model StorageEvent {
+  id         String           @id @default(uuid())
+  orgId      String
+  userId     String
+  itemId     String
+  eventType  StorageEventType
+  sizeDelta  BigInt
+  createdAt  DateTime         @default(now())
+
+  org        Organization     @relation(fields: [orgId], references: [id])
+  user       User             @relation(fields: [userId], references: [id])
+  item       Item             @relation(fields: [itemId], references: [id])
+}
+
+model AuditLog {
+  id           String       @id @default(uuid())
+  orgId        String
+  userId       String?
+  action       String
+  targetItemId String?
+  metadata     Json         @default("{}")
+  createdAt    DateTime     @default(now())
+
+  org          Organization @relation(fields: [orgId], references: [id])
+  user         User?        @relation(fields: [userId], references: [id])
+  targetItem   Item?        @relation("ItemAudit", fields: [targetItemId], references: [id])
+
+  @@index([orgId, createdAt])
+}

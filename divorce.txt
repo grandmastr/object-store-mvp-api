@@ -1,0 +1,27 @@
+# Fastify server
+PORT=8085
+HOST=0.0.0.0
+LOG_LEVEL=info
+CORS_ORIGINS=*
+
+# Demo auth credentials
+DEMO_USERNAME=admin
+DEMO_PASSWORD=password
+JWT_SECRET=OiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiYWRtaW4iOnRydWUsImlhdCI6MTUxNjIzOTAyMn0.KMUFsIDTnFmyG3nMiGM6H9FNFUROf3wh7SmqJp-QV30
+JWT_EXPIRES_IN_SECONDS=86400
+
+# MinIO connection (replace placeholder values with real ones)
+MINIO_ENDPOINT=direct-astral.pipeops.app
+MINIO_PORT=443
+MINIO_USE_SSL=true
+MINIO_ACCESS_KEY=UBKOSTdiCoSk
+MINIO_SECRET_KEY=21kNrFdQpGf8iV72NdoWuQWHK
+MINIO_BUCKET=mtn-object-store
+MINIO_UPLOAD_EXPIRY_SECONDS=900
+MINIO_DOWNLOAD_EXPIRY_SECONDS=900
+
+# Database (PostgreSQL)
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/mtn_drive
+
+# MFA
+MFA_TEST_CODE=123456

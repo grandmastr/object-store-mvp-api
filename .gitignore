@@ -6,6 +6,7 @@ node_modules/
 # Expo
 .expo/
 dist/
+legacy/fastify/dist/
 web-build/
 expo-env.d.ts
 
@@ -32,6 +33,7 @@ yarn-error.*
 
 # local env files
 .env*.local
+.env
 
 # typescript
 *.tsbuildinfo
@@ -41,4 +43,4 @@ yarn-error.*
 /android
 .idea
 .claude
-.env
+/legacy/fastify/node_modules/
