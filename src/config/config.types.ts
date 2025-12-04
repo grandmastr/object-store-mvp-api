@@ -39,6 +39,12 @@ export interface WebAuthnConfig {
   timeoutMs: number;
 }
 
+export interface EncryptionConfig {
+  key?: string; // base64 encoded 32 bytes
+  algorithm: string;
+  version: number;
+}
+
 export interface AppConfig {
   server: ServerConfig;
   objectStorage: ObjectStorageConfig;
@@ -47,4 +53,5 @@ export interface AppConfig {
   auth: AuthConfig;
   publicBaseUrl?: string;
   webauthn: WebAuthnConfig;
+  encryption: EncryptionConfig;
 }

@@ -112,6 +112,15 @@ model Item {
   mimeType     String?
   storageKey   String?
   contentHash  String?
+  encryptionMode String?
+  encryptedDek  Bytes?
+  dekIv        Bytes?
+  dekTag       Bytes?
+  fileIv       Bytes?
+  fileTag      Bytes?
+  encryptionAlgorithm String?
+  encryptionVersion Int?
+  kekVersion   Int?
   isStarred    Boolean  @default(false)
   isDeleted    Boolean  @default(false)
   deletedAt    DateTime?

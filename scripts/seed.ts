@@ -26,7 +26,7 @@ async function main() {
     create: {
       name: 'pipeops',
       slug: 'pipeops',
-      storageLimitBytes: BigInt(100 * 1024 * 1024 * 1024), // 100 GB
+      storageLimitBytes: BigInt(5 * 1024 * 1024 * 1024), // 5 GB
       usedBytes: BigInt(0),
     },
   });

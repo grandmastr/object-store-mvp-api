@@ -238,4 +238,18 @@ export class ObjectStorageService {
     const url = new URL(endpoint);
     return `${url.protocol}//${url.host}/${this.bucket}/${key}`;
   }
+
+  async putObjectStream(key: string, stream: NodeJS.ReadableStream, contentType?: string): Promise<void> {
+    await this.client.putObject(
+      this.bucket,
+      key,
+      stream as any,
+      undefined,
+      contentType ? { 'Content-Type': contentType } : undefined,
+    );
+  }
+
+  async getObjectStream(key: string): Promise<NodeJS.ReadableStream> {
+    return (await this.client.getObject(this.bucket, key)) as any;
+  }
 }

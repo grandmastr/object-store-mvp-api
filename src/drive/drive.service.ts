@@ -1,4 +1,10 @@
-import { ConflictException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ItemType, SharePermission, StorageEventType } from '@prisma/client';
 import { AuthUser } from '../common/types/user-context';
 import { ObjectStorageService } from '../object-storage/object-storage.service';
@@ -19,6 +25,11 @@ import { StorageService } from '../storage/storage.service';
 import { SharingService } from '../sharing/sharing.service';
 import { RedisService } from '../redis/redis.service';
 import { ListSharedQueryDto } from './dto/shared.dto';
+import { EncryptedUploadDto } from './dto/encrypted-upload.dto';
+import { EncryptionService } from '../encryption/encryption.service';
+import { PassThrough, Readable } from 'stream';
+import { Response } from 'express';
+import { Express } from 'express';
 
 const DEFAULT_PAGE_SIZE = 50;
 const TRASH_RETENTION_DAYS = 30;
@@ -36,6 +47,7 @@ export class DriveService {
     private readonly storageService: StorageService,
     private readonly sharingService: SharingService,
     private readonly redisService: RedisService,
+    private readonly encryptionService: EncryptionService,
   ) {}
 
   async listItems(query: ListItemsQueryDto, user: AuthUser) {
@@ -235,6 +247,160 @@ export class DriveService {
     };
   }
 
+  async uploadEncrypted(body: EncryptedUploadDto, file: any, user: AuthUser) {
+    if (!file || !file.buffer) {
+      throw new BadRequestException('File is required');
+    }
+    if (body.parentId) {
+      await this.ensureItemWritable(body.parentId, user);
+    }
+    if (file.size && file.size > 0) {
+      await this.storageService.assertWithinQuota(user, file.size);
+    }
+
+    const contentHash = body.contentHash ? body.contentHash.toLowerCase() : null;
+    if (contentHash) {
+      const duplicate = await this.prisma.item.findFirst({
+        where: {
+          orgId: user.orgId,
+          parentId: body.parentId ?? null,
+          type: ItemType.FILE,
+          isDeleted: false,
+          contentHash,
+        },
+      });
+      if (duplicate) {
+        throw new ConflictException('A file with the same content already exists in this folder');
+      }
+    }
+
+    // encryption setup
+    const dek = this.encryptionService.generateDek();
+    const wrapped = this.encryptionService.wrapDek(dek);
+    const encCtx = this.encryptionService.createFileEncryption(dek);
+
+    const storageKey = this.objectStorage.buildObjectKey(user.orgId, user.userId);
+    const uploadStream = new PassThrough();
+
+    // kick off upload to MinIO
+    const putPromise = this.objectStorage.putObjectStream(storageKey, uploadStream, file.mimetype);
+
+    // pipe file buffer through cipher to upload
+    Readable.from(file.buffer).pipe(encCtx.cipher).pipe(uploadStream);
+
+    await putPromise;
+    const fileTag = encCtx.cipher.getAuthTag();
+
+    const item = await this.prisma.item.create({
+      data: {
+        orgId: user.orgId,
+        ownerUserId: user.userId,
+        parentId: body.parentId ?? null,
+        type: ItemType.FILE,
+        name: body.fileName,
+        mimeType: body.mimeType ?? file.mimetype,
+        storageKey,
+        sizeBytes: BigInt(file.size),
+        contentHash: contentHash ?? undefined,
+        encryptionMode: 'app_envelope',
+        encryptedDek: wrapped.encryptedDek,
+        dekIv: wrapped.dekIv,
+        dekTag: wrapped.dekTag,
+        fileIv: encCtx.fileIv,
+        fileTag,
+        encryptionAlgorithm: wrapped.algorithm,
+        encryptionVersion: wrapped.version,
+        kekVersion: wrapped.kekVersion,
+      },
+    });
+
+    await this.prisma.organization.update({
+      where: { id: user.orgId },
+      data: { usedBytes: { increment: BigInt(file.size) } },
+    });
+
+    await this.prisma.storageEvent.create({
+      data: {
+        orgId: user.orgId,
+        userId: user.userId,
+        itemId: item.id,
+        eventType: StorageEventType.FILE_CREATED,
+        sizeDelta: BigInt(file.size),
+      },
+    });
+
+    await this.audit.log({
+      orgId: user.orgId,
+      userId: user.userId,
+      action: 'file.upload-encrypted',
+      targetItemId: item.id,
+      metadata: { storageKey },
+    });
+    await this.bustDriveListCache(user);
+
+    return {
+      id: item.id,
+      name: item.name,
+      parentId: item.parentId,
+      sizeBytes: Number(item.sizeBytes),
+      mimeType: item.mimeType,
+      encryptionMode: item.encryptionMode,
+    };
+  }
+
+  async downloadEncrypted(id: string, user: AuthUser, res: Response) {
+    const item = await this.prisma.item.findUnique({ where: { id } });
+    if (!item || item.orgId !== user.orgId || item.isDeleted) {
+      throw new NotFoundException('Item not found');
+    }
+    if (!(await this.isItemAccessibleByUser(item.id, user))) {
+      throw new UnauthorizedException('No access to this item');
+    }
+    if (!item.storageKey) {
+      throw new UnauthorizedException('No storage key for item');
+    }
+
+    const isEncrypted =
+      item.encryptionMode === 'app_envelope' &&
+      item.encryptedDek &&
+      item.dekIv &&
+      item.dekTag &&
+      item.fileIv &&
+      item.fileTag;
+
+    if (!isEncrypted) {
+      // fallback: redirect to presigned URL
+      const presign = await this.objectStorage.getDownloadUrl({
+        key: item.storageKey,
+        disposition: 'attachment',
+        filenameOverride: item.name,
+      });
+      res.redirect(presign.url);
+      return;
+    }
+
+    const wrapped = {
+      encryptedDek: item.encryptedDek as Buffer,
+      dekIv: item.dekIv as Buffer,
+      dekTag: item.dekTag as Buffer,
+      kekVersion: item.kekVersion ?? 1,
+      algorithm: item.encryptionAlgorithm ?? 'AES-256-GCM',
+      version: item.encryptionVersion ?? 1,
+    };
+    const dek = this.encryptionService.unwrapDek(wrapped);
+    const decipher = this.encryptionService.createFileDecryption(dek, item.fileIv as Buffer, item.fileTag as Buffer);
+
+    const stream = await this.objectStorage.getObjectStream(item.storageKey);
+    res.setHeader('Content-Type', item.mimeType ?? 'application/octet-stream');
+    res.setHeader('Content-Disposition', `attachment; filename="${item.name}"`);
+
+    stream.on('error', (err) => {
+      res.destroy(err);
+    });
+
+    stream.pipe(decipher).pipe(res);
+  }
+
   async finalizeUpload(body: FinalizeUploadDto, user: AuthUser) {
     const item = await this.prisma.item.findUnique({
       where: { id: body.fileId },
@@ -371,14 +537,14 @@ export class DriveService {
     }
 
     if (isFolder) {
-      await this.prisma.$transaction(async (tx) => {
-        await tx.item.update({
-          where: { id },
-          data: { isDeleted: true, deletedAt: new Date() },
-        });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.item.update({
+        where: { id },
+        data: { isDeleted: true, deletedAt: new Date() },
       });
-      return { deleted: true, removedObjects: 0 };
-    }
+    });
+    return { deleted: true, removedObjects: 0 };
+  }
 
     await this.prisma.$transaction(async (tx) => {
       const size = Number(item.sizeBytes ?? 0n);
@@ -557,6 +723,39 @@ export class DriveService {
     await this.bustDriveListCache(user);
     await this.bustMetadataCache(user);
     return { purged: items.length };
+  }
+
+  async purgeItem(id: string, user: AuthUser) {
+    const item = await this.prisma.item.findUnique({ where: { id } });
+    if (!item || item.orgId !== user.orgId || !item.isDeleted) {
+      throw new NotFoundException('Item not found or not trashed');
+    }
+    if (user.role !== 'ADMIN' && item.ownerUserId !== user.userId) {
+      throw new UnauthorizedException('No access to purge this item');
+    }
+
+    if (item.storageKey) {
+      try {
+        await this.objectStorage.deleteItem(item.storageKey, item.type === ItemType.FOLDER);
+      } catch {
+        // ignore storage errors on purge
+      }
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.storageEvent.deleteMany({ where: { itemId: item.id } });
+      await tx.auditLog.deleteMany({ where: { targetItemId: item.id } });
+      await tx.item.delete({ where: { id: item.id } });
+    });
+    await this.audit.log({
+      orgId: item.orgId,
+      userId: user.userId,
+      action: 'item.purge',
+      targetItemId: item.id,
+    });
+    await this.bustDriveListCache(user);
+    await this.bustMetadataCache(user);
+    return { purged: 1 };
   }
 
   private async ensureItemWritable(itemId: string, user: AuthUser) {

@@ -68,6 +68,7 @@ const configuration = (): AppConfig => {
     WEBAUTHN_RP_NAME,
     WEBAUTHN_ORIGINS,
     WEBAUTHN_TIMEOUT_MS,
+    ENCRYPTION_KEY,
   } = process.env;
 
   const useSSL = parseBoolean(
@@ -126,6 +127,11 @@ const configuration = (): AppConfig => {
       rpName: WEBAUTHN_RP_NAME ?? 'MTN Drive',
       origins: WEBAUTHN_ORIGINS ? WEBAUTHN_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean) : [],
       timeoutMs: parseNumber(WEBAUTHN_TIMEOUT_MS, 60000),
+    },
+    encryption: {
+      key: ENCRYPTION_KEY,
+      algorithm: 'AES-256-GCM',
+      version: 1,
     },
   };
 };

@@ -9,6 +9,7 @@ import { AuditModule } from '../audit/audit.module';
 import { AppConfigModule } from '../config/config.module';
 import { StorageModule } from '../storage/storage.module';
 import { SharingModule } from '../sharing/sharing.module';
+import { EncryptionModule } from '../encryption/encryption.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { SharingModule } from '../sharing/sharing.module';
     AppConfigModule,
     StorageModule,
     SharingModule,
+    EncryptionModule,
   ],
   controllers: [DriveController],
   providers: [DriveService],

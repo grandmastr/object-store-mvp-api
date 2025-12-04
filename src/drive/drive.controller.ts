@@ -25,6 +25,10 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { AuthUser } from '../common/types/user-context';
 import { ListSharedQueryDto } from './dto/shared.dto';
+import { EncryptedUploadDto } from './dto/encrypted-upload.dto';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { UseInterceptors, UploadedFile, Res } from '@nestjs/common';
+import { Response, Express } from 'express';
 
 @ApiTags('Drive')
 @ApiBearerAuth()
@@ -100,6 +104,18 @@ export class DriveController {
     return this.driveService.createUploadSession(body, user);
   }
 
+  @Post('upload-encrypted')
+  @UseInterceptors(FileInterceptor('file'))
+  @ApiOperation({ summary: 'Upload file with server-side envelope encryption (no presign)' })
+  @ApiBody({ type: EncryptedUploadDto })
+  async uploadEncrypted(
+    @Body() body: EncryptedUploadDto,
+    @UploadedFile() file: any,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.driveService.uploadEncrypted(body, file, user);
+  }
+
   @Post('upload-complete')
   @ApiOperation({ summary: 'Finalize upload (quota update + headObject)' })
   @ApiBody({ type: FinalizeUploadDto })
@@ -139,6 +155,12 @@ export class DriveController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.driveService.createDownloadUrl(id, query.disposition, user);
+  }
+
+  @Get('items/:id/download-encrypted')
+  @ApiOperation({ summary: 'Download file (server-side decrypt if encrypted)' })
+  async downloadEncrypted(@Param('id') id: string, @CurrentUser() user: AuthUser, @Res() res: Response) {
+    return this.driveService.downloadEncrypted(id, user, res);
   }
 
   @Get('items/:id/preview-url')
@@ -246,5 +268,12 @@ export class DriveController {
   @ApiOkResponse({ description: 'Purge result', schema: { example: { purged: 2 } } })
   async purgeTrash(@CurrentUser() user: AuthUser) {
     return this.driveService.purgeOldTrash(user);
+  }
+
+  @Delete('trash/:id')
+  @ApiOperation({ summary: 'Permanently delete a trashed item' })
+  @ApiOkResponse({ description: 'Purge result', schema: { example: { purged: 1 } } })
+  async purgeItem(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.driveService.purgeItem(id, user);
   }
 }

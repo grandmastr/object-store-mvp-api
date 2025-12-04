@@ -17,6 +17,7 @@ import { JobsModule } from './jobs/jobs.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { GroupsModule } from './groups/groups.module';
 import { UsersModule } from './users/users.module';
+import { EncryptionModule } from './encryption/encryption.module';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { UsersModule } from './users/users.module';
     JobsModule,
     GroupsModule,
     UsersModule,
+    EncryptionModule,
   ],
   controllers: [MetricsController],
 })

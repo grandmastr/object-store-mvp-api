@@ -35,4 +35,6 @@ export const validationSchema = Joi.object({
   WEBAUTHN_RP_NAME: Joi.string().optional(),
   WEBAUTHN_ORIGINS: Joi.string().optional(), // comma separated
   WEBAUTHN_TIMEOUT_MS: Joi.number().optional(),
+
+  ENCRYPTION_KEY: Joi.string().optional(), // base64-encoded 32 bytes for AES-256-GCM
 });

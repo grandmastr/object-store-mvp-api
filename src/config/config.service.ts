@@ -1,6 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { AppConfig, AuthConfig, DatabaseConfig, ObjectStorageConfig, RedisConfig, ServerConfig } from './config.types';
+import {
+  AppConfig,
+  AuthConfig,
+  DatabaseConfig,
+  EncryptionConfig,
+  ObjectStorageConfig,
+  RedisConfig,
+  ServerConfig,
+  WebAuthnConfig,
+} from './config.types';
 
 @Injectable()
 export class AppConfigService {
@@ -28,5 +37,13 @@ export class AppConfigService {
 
   get publicBaseUrl(): string | undefined {
     return this.configService.get<string>('publicBaseUrl');
+  }
+
+  get webauthn(): WebAuthnConfig {
+    return this.configService.get('webauthn', { infer: true });
+  }
+
+  get encryption(): EncryptionConfig {
+    return this.configService.get('encryption', { infer: true });
   }
 }
